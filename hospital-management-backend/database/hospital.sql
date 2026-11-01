@@ -1,0 +1,111 @@
+-- =======================================================
+-- Hospital Management System (HMS) - Database Schema & Seed Data
+-- Compatible with MySQL 8.0+, MariaDB, TiDB, Railway, Aiven, Cleardb
+-- =======================================================
+
+-- If running locally on a fresh MySQL instance, uncomment the next 2 lines:
+-- CREATE DATABASE IF NOT EXISTS hospital_db;
+-- USE hospital_db;
+
+-- 1. Users Table (Authentication & Access Control)
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password VARCHAR(255) NOT NULL,
+  role VARCHAR(50) NOT NULL DEFAULT 'receptionist',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. Patients Table (Demographics & Profiles)
+CREATE TABLE IF NOT EXISTS patients (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  age INT NOT NULL,
+  gender VARCHAR(20) NOT NULL,
+  phone VARCHAR(20) NOT NULL,
+  email VARCHAR(255),
+  blood_group VARCHAR(10) NOT NULL,
+  address TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 3. Doctors Table (Medical Staff Directory)
+CREATE TABLE IF NOT EXISTS doctors (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  specialization VARCHAR(255) NOT NULL,
+  qualification VARCHAR(255),
+  experience VARCHAR(50),
+  phone VARCHAR(20),
+  email VARCHAR(255),
+  consultation_fee DECIMAL(10,2) DEFAULT 500.00,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 4. Appointments Table (Scheduling System)
+CREATE TABLE IF NOT EXISTS appointments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  patient_id INT NOT NULL,
+  doctor_id INT NOT NULL,
+  appointment_date DATE NOT NULL,
+  appointment_time TIME NOT NULL,
+  status VARCHAR(50) DEFAULT 'Pending',
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+  FOREIGN KEY (doctor_id) REFERENCES doctors(id) ON DELETE CASCADE
+);
+
+-- 5. Bills Table (Billing & Invoicing)
+CREATE TABLE IF NOT EXISTS bills (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  appointment_id INT NOT NULL,
+  consultation_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  medicine_fee DECIMAL(10,2) DEFAULT 0.00,
+  lab_fee DECIMAL(10,2) DEFAULT 0.00,
+  total_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  payment_status VARCHAR(50) DEFAULT 'Unpaid',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE
+);
+
+-- 6. Medical Records Table (Clinical Diagnostic Records)
+CREATE TABLE IF NOT EXISTS medical_records (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  patient_id INT NOT NULL,
+  doctor_id INT NOT NULL,
+  diagnosis TEXT NOT NULL,
+  prescription TEXT NOT NULL,
+  remarks TEXT,
+  pdf_file VARCHAR(500) DEFAULT NULL,
+  email_status VARCHAR(255) DEFAULT 'Not Sent',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+  FOREIGN KEY (doctor_id) REFERENCES doctors(id) ON DELETE CASCADE
+);
+
+-- =======================================================
+-- Optional Seed Data (Default Users, Doctors, Patients)
+-- Passwords:
+--   admin@hospital.com        -> admin123
+--   doctor@hospital.com       -> doctor123
+--   receptionist@hospital.com -> recep123
+-- =======================================================
+
+INSERT INTO users (name, email, password, role) VALUES
+('System Administrator', 'admin@hospital.com', '$2b$10$T.PwnvDeI342Fj7y0Snr4uq1I.qxwpvAkNR4LVa0hBLKpGe.8wP5a', 'admin'),
+('Dr. Robert Smith', 'doctor@hospital.com', '$2b$10$hXBLPfqPDkDamhPSdDR/F.GaK28gFSJAVmDi9ODmnNUHHDUqQz3HO', 'doctor'),
+('Frontdesk Receptionist', 'receptionist@hospital.com', '$2b$10$x4dmuSf89cMOW8sPJvB9fevtzy5VJeGo2GHZQ0o0Tkq0hs4KI1gwq', 'receptionist')
+ON DUPLICATE KEY UPDATE id=id;
+
+INSERT INTO doctors (name, specialization, qualification, experience, phone, email, consultation_fee) VALUES
+('Dr. Robert Smith', 'Cardiology', 'MD, FACC', '12 Years', '9876543210', 'dr.robert@hospital.com', 750.00),
+('Dr. Emily Davis', 'Pediatrics', 'MBBS, DCH', '8 Years', '9876543211', 'dr.emily@hospital.com', 500.00),
+('Dr. Rajesh Verma', 'Orthopedics', 'MS (Ortho)', '15 Years', '9876543212', 'dr.rajesh@hospital.com', 600.00)
+ON DUPLICATE KEY UPDATE id=id;
+
+INSERT INTO patients (name, age, gender, phone, email, blood_group, address) VALUES
+('Alice Johnson', 29, 'Female', '9123456780', 'alice@gmail.com', 'O+', '123 Baker Street, Cityville'),
+('David Miller', 45, 'Male', '9123456781', 'david@gmail.com', 'A+', '456 Elm Street, Metropolis')
+ON DUPLICATE KEY UPDATE id=id;
