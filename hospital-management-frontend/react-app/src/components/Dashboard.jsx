@@ -1,4 +1,5 @@
 import React, { Component } from "react";
+import Cookies from "js-cookie";
 import { apiRequest } from "../api";
 
 /**
@@ -54,11 +55,58 @@ class Dashboard extends Component {
 
   render() {
     const { stats, recentAppointments, loading, error } = this.state;
+    const user = JSON.parse(Cookies.get("user_info") || "null");
 
     return (
       <div className="box">
+        {user && (
+          <div
+            style={{
+              background: "linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)",
+              color: "#ffffff",
+              padding: "16px 20px",
+              borderRadius: "8px",
+              marginBottom: "20px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "10px",
+              boxShadow: "0 2px 8px rgba(30, 58, 138, 0.15)",
+            }}
+          >
+            <div>
+              <h2 style={{ margin: 0, fontSize: "1.4rem", fontWeight: "700" }}>
+                🏥 {user.hospital_name || "Hospital Management Portal"}
+              </h2>
+              <p style={{ margin: "4px 0 0 0", opacity: 0.9, fontSize: "0.9rem" }}>
+                Welcome, <strong>{user.name}</strong> ({user.role})
+                {user.hospital_address && ` • 📍 ${user.hospital_address}`}
+              </p>
+            </div>
+            {user.hospital_code && (
+              <div
+                style={{
+                  background: "rgba(255, 255, 255, 0.18)",
+                  padding: "8px 14px",
+                  borderRadius: "6px",
+                  border: "1px solid rgba(255, 255, 255, 0.35)",
+                  textAlign: "right",
+                }}
+              >
+                <div style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.5px", opacity: 0.85 }}>
+                  Organization Code
+                </div>
+                <div style={{ fontSize: "1.1rem", fontWeight: "700", letterSpacing: "1px" }}>
+                  {user.hospital_code}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="box-header">
-          <h2 className="box-title">📊 Hospital Dashboard Overview</h2>
+          <h2 className="box-title">📊 Operations Overview</h2>
           <button className="btn btn-sm btn-secondary" onClick={this.fetchDashboardData}>
             🔄 Refresh
           </button>

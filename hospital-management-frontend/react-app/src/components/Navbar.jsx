@@ -29,11 +29,28 @@ class Navbar extends Component {
     return (
       <nav className="navbar">
         <div className="navbar-brand">
-          <h1>🏥 Hospital Portal</h1>
+          <h1>🏥 {user?.hospital_name || "Hospital Portal"}</h1>
           {user && (
             <div className="user-subtext">
               <strong>{user.name}</strong> ({user.email}){" "}
               <span className="role-badge">{user.role}</span>
+              {user.hospital_code && (
+                <span
+                  style={{
+                    marginLeft: "8px",
+                    background: "#dbeafe",
+                    color: "#1e40af",
+                    padding: "2px 8px",
+                    borderRadius: "4px",
+                    fontSize: "0.75rem",
+                    fontWeight: "600",
+                    border: "1px solid #bfdbfe",
+                  }}
+                  title="Share this code with staff to join your hospital"
+                >
+                  Code: {user.hospital_code}
+                </span>
+              )}
             </div>
           )}
         </div>

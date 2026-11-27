@@ -1,9 +1,12 @@
 const db = require("../config/db");
 
-
 exports.getPatients = async (req, res) => {
   try {
-    const [rows] = await db.query("SELECT * FROM patients");
+    const hospitalId = req.user?.hospital_id || 1;
+    const [rows] = await db.query(
+      "SELECT * FROM patients WHERE hospital_id = ? ORDER BY id DESC",
+      [hospitalId]
+    );
 
     return res.status(200).json(rows);
   } catch (err) {
@@ -13,12 +16,12 @@ exports.getPatients = async (req, res) => {
   }
 };
 
-
 exports.getPatientById = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [rows] = await db.query(
-      "SELECT * FROM patients WHERE id = ?",
-      [req.params.id]
+      "SELECT * FROM patients WHERE id = ? AND hospital_id = ?",
+      [req.params.id, hospitalId]
     );
 
     if (rows.length === 0) {
@@ -35,9 +38,9 @@ exports.getPatientById = async (req, res) => {
   }
 };
 
-
 exports.addPatient = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const {
       name,
       age,
@@ -50,9 +53,9 @@ exports.addPatient = async (req, res) => {
 
     const [result] = await db.query(
       `INSERT INTO patients
-      (name, age, gender, phone, email, blood_group, address)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [name, age, gender, phone, email, blood_group, address]
+      (name, age, gender, phone, email, blood_group, address, hospital_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [name, age, gender, phone, email, blood_group, address, hospitalId]
     );
 
     return res.status(201).json({
@@ -66,9 +69,9 @@ exports.addPatient = async (req, res) => {
   }
 };
 
-
 exports.updatePatient = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const {
       name,
       age,
@@ -89,7 +92,7 @@ exports.updatePatient = async (req, res) => {
        email = ?,
        blood_group = ?,
        address = ?
-       WHERE id = ?`,
+       WHERE id = ? AND hospital_id = ?`,
       [
         name,
         age,
@@ -99,6 +102,7 @@ exports.updatePatient = async (req, res) => {
         blood_group,
         address,
         req.params.id,
+        hospitalId,
       ]
     );
 
@@ -118,12 +122,12 @@ exports.updatePatient = async (req, res) => {
   }
 };
 
-
 exports.deletePatient = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [result] = await db.query(
-      "DELETE FROM patients WHERE id = ?",
-      [req.params.id]
+      "DELETE FROM patients WHERE id = ? AND hospital_id = ?",
+      [req.params.id, hospitalId]
     );
 
     if (result.affectedRows === 0) {

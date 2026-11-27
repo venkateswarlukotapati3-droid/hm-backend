@@ -9,6 +9,7 @@ const appointmentRoutes = require("./routes/appointmentRoutes");
 const billRoutes=require("./routes/billRoutes")
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const medicalRecordRoutes = require("./routes/medicalRecordRoutes");
+const hospitalRoutes = require("./routes/hospitalRoutes");
 
 const path = require("path");
 
@@ -37,6 +38,7 @@ app.use("/api/appointments", appointmentRoutes);
 app.use("/api/bills",billRoutes)
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/medical-records", medicalRecordRoutes);
+app.use("/api/hospital", hospitalRoutes);
 
 
 module.exports=app;

@@ -7,7 +7,9 @@ const { sendMedicalRecordEmail } = require("../utils/emailService");
 // Get all medical records
 exports.getMedicalRecords = async (req, res) => {
   try {
-    const [rows] = await db.query(`
+    const hospitalId = req.user?.hospital_id || 1;
+    const [rows] = await db.query(
+      `
       SELECT
         mr.id,
         mr.patient_id,
@@ -26,8 +28,11 @@ exports.getMedicalRecords = async (req, res) => {
       FROM medical_records mr
       JOIN patients p ON mr.patient_id = p.id
       JOIN doctors d ON mr.doctor_id = d.id
+      WHERE mr.hospital_id = ?
       ORDER BY mr.created_at DESC
-    `);
+      `,
+      [hospitalId]
+    );
 
     // Attach full url path to pdf if available
     const records = rows.map((r) => ({
@@ -46,6 +51,7 @@ exports.getMedicalRecords = async (req, res) => {
 // Get medical record by ID
 exports.getMedicalRecordById = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [rows] = await db.query(
       `
       SELECT
@@ -71,9 +77,9 @@ exports.getMedicalRecordById = async (req, res) => {
       FROM medical_records mr
       JOIN patients p ON mr.patient_id = p.id
       JOIN doctors d ON mr.doctor_id = d.id
-      WHERE mr.id = ?
+      WHERE mr.id = ? AND mr.hospital_id = ?
       `,
-      [req.params.id]
+      [req.params.id, hospitalId]
     );
 
     if (rows.length === 0) {
@@ -141,11 +147,12 @@ exports.addMedicalRecord = async (req, res) => {
     }
 
     // 3. Insert record into database
+    const hospitalId = req.user?.hospital_id || 1;
     const [result] = await db.query(
       `
       INSERT INTO medical_records
-      (patient_id, doctor_id, diagnosis, prescription, remarks, pdf_file, email_status)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      (patient_id, doctor_id, diagnosis, prescription, remarks, pdf_file, email_status, hospital_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         patient_id,
@@ -155,6 +162,7 @@ exports.addMedicalRecord = async (req, res) => {
         remarks || "",
         pdfFilename,
         "Pending",
+        hospitalId,
       ]
     );
 
@@ -262,9 +270,9 @@ exports.sendRecordEmail = async (req, res) => {
       FROM medical_records mr
       JOIN patients p ON mr.patient_id = p.id
       JOIN doctors d ON mr.doctor_id = d.id
-      WHERE mr.id = ?
+      WHERE mr.id = ? AND mr.hospital_id = ?
       `,
-      [id]
+      [id, req.user?.hospital_id || 1]
     );
 
     if (rows.length === 0) {
@@ -372,9 +380,9 @@ exports.downloadRecordPDF = async (req, res) => {
       FROM medical_records mr
       JOIN patients p ON mr.patient_id = p.id
       JOIN doctors d ON mr.doctor_id = d.id
-      WHERE mr.id = ?
+      WHERE mr.id = ? AND mr.hospital_id = ?
       `,
-      [id]
+      [id, req.user?.hospital_id || 1]
     );
 
     if (rows.length === 0) {
@@ -443,6 +451,7 @@ exports.updateMedicalRecord = async (req, res) => {
       remarks,
     } = req.body;
 
+    const hospitalId = req.user?.hospital_id || 1;
     const [result] = await db.query(
       `
       UPDATE medical_records
@@ -452,7 +461,7 @@ exports.updateMedicalRecord = async (req, res) => {
         diagnosis=?,
         prescription=?,
         remarks=?
-      WHERE id=?
+      WHERE id=? AND hospital_id=?
       `,
       [
         patient_id,
@@ -461,6 +470,7 @@ exports.updateMedicalRecord = async (req, res) => {
         prescription,
         remarks,
         req.params.id,
+        hospitalId,
       ]
     );
 
@@ -483,12 +493,15 @@ exports.updateMedicalRecord = async (req, res) => {
 // Delete medical record
 exports.deleteMedicalRecord = async (req, res) => {
   try {
-    const [rows] = await db.query("SELECT pdf_file FROM medical_records WHERE id=?", [
+    const hospitalId = req.user?.hospital_id || 1;
+    const [rows] = await db.query("SELECT pdf_file FROM medical_records WHERE id=? AND hospital_id=?", [
       req.params.id,
+      hospitalId,
     ]);
 
-    const [result] = await db.query("DELETE FROM medical_records WHERE id=?", [
+    const [result] = await db.query("DELETE FROM medical_records WHERE id=? AND hospital_id=?", [
       req.params.id,
+      hospitalId,
     ]);
 
     if (result.affectedRows === 0) {
@@ -526,6 +539,7 @@ exports.deleteMedicalRecord = async (req, res) => {
 // Get records by patient
 exports.getRecordsByPatient = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [rows] = await db.query(
       `
       SELECT
@@ -540,10 +554,10 @@ exports.getRecordsByPatient = async (req, res) => {
         mr.created_at
       FROM medical_records mr
       JOIN doctors d ON mr.doctor_id = d.id
-      WHERE mr.patient_id = ?
+      WHERE mr.patient_id = ? AND mr.hospital_id = ?
       ORDER BY mr.created_at DESC
       `,
-      [req.params.patientId]
+      [req.params.patientId, hospitalId]
     );
 
     return res.status(200).json(rows);
@@ -557,6 +571,7 @@ exports.getRecordsByPatient = async (req, res) => {
 // Get records by doctor
 exports.getRecordsByDoctor = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [rows] = await db.query(
       `
       SELECT
@@ -571,10 +586,10 @@ exports.getRecordsByDoctor = async (req, res) => {
         mr.created_at
       FROM medical_records mr
       JOIN patients p ON mr.patient_id = p.id
-      WHERE mr.doctor_id = ?
+      WHERE mr.doctor_id = ? AND mr.hospital_id = ?
       ORDER BY mr.created_at DESC
       `,
-      [req.params.doctorId]
+      [req.params.doctorId, hospitalId]
     );
 
     return res.status(200).json(rows);

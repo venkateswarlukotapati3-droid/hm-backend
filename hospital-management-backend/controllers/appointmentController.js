@@ -2,21 +2,28 @@ const db = require("../config/db");
 
 exports.getAppointments = async (req, res) => {
   try {
-    const [rows] = await db.query(`
-    select 
-    a.id,
-    p.name as patient_name,
-    d.name as doctor_name,
-    d.specialization,
-    a.appointment_date,
-    a.appointment_time,
-    a.status,
-    a.notes
-    from appointments a
-    join patients p on a.patient_id=p.id
-    join doctors d on a.doctor_id=d.id
-    order by a.appointment_date,a.appointment_time;
-    `);
+    const hospitalId = req.user?.hospital_id || 1;
+    const [rows] = await db.query(
+      `
+      SELECT 
+        a.id,
+        a.patient_id,
+        a.doctor_id,
+        p.name AS patient_name,
+        d.name AS doctor_name,
+        d.specialization,
+        a.appointment_date,
+        a.appointment_time,
+        a.status,
+        a.notes
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.hospital_id = ?
+      ORDER BY a.appointment_date DESC, a.appointment_time DESC
+      `,
+      [hospitalId]
+    );
 
     return res.status(200).json(rows);
   } catch (err) {
@@ -28,28 +35,31 @@ exports.getAppointments = async (req, res) => {
 
 exports.getAppointmentById = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [rows] = await db.query(
       `
-    select 
-    a.id,
-    p.name as patient_name,
-    d.name as doctor_name,
-    d.specialization,
-    a.appointment_date,
-    a.appointment_time,
-    a.status,
-    a.notes
-    from appointments a
-    join patients p on a.patient_id=p.id
-    join doctors d on a.doctor_id=d.id
-    where a.id=?
-    order by a.appointment_date,a.appointment_time;
-    `,
-      [req.params.id],
+      SELECT 
+        a.id,
+        a.patient_id,
+        a.doctor_id,
+        p.name AS patient_name,
+        d.name AS doctor_name,
+        d.specialization,
+        a.appointment_date,
+        a.appointment_time,
+        a.status,
+        a.notes
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.id = ? AND a.hospital_id = ?
+      ORDER BY a.appointment_date, a.appointment_time
+      `,
+      [req.params.id, hospitalId]
     );
     if (rows.length === 0) {
       return res.status(404).json({
-        message: "appointment not found",
+        message: "Appointment not found",
       });
     }
 
@@ -63,20 +73,21 @@ exports.getAppointmentById = async (req, res) => {
 
 exports.getAppointmentsByDoctor = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [rows] = await db.query(
-      `select 
-      a.id,
-      p.name as patient_name,
-      a.appointment_date,
-      a.appointment_time,
-      a.status,
-      a.notes
-      from appointments a 
-      join patients p on a.patient_id=p.id
-      where a.doctor_id=?
-      order by a.appointment_date,a.appointment_time;
+      `SELECT 
+        a.id,
+        p.name AS patient_name,
+        a.appointment_date,
+        a.appointment_time,
+        a.status,
+        a.notes
+      FROM appointments a 
+      JOIN patients p ON a.patient_id = p.id
+      WHERE a.doctor_id = ? AND a.hospital_id = ?
+      ORDER BY a.appointment_date, a.appointment_time
       `,
-      [req.params.doctorId],
+      [req.params.doctorId, hospitalId]
     );
     return res.status(200).json(rows);
   } catch (err) {
@@ -88,21 +99,23 @@ exports.getAppointmentsByDoctor = async (req, res) => {
 
 exports.getAppointmentsByPatient = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [rows] = await db.query(
       `
-      select 
-      a.id,
-      d.name as doctor_name,
-      d.specialization,
-      a.appointment_date,
-      a.appointment_time,
-      a.status,
-      a.notes
-      from appointments a
-      join doctors d on a.doctor_id=d.id
-      where a.patient_id=?
-      order by a.appointment_date,a.appointment_time;
-      `,[req.params.patientId]
+      SELECT 
+        a.id,
+        d.name AS doctor_name,
+        d.specialization,
+        a.appointment_date,
+        a.appointment_time,
+        a.status,
+        a.notes
+      FROM appointments a
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.patient_id = ? AND a.hospital_id = ?
+      ORDER BY a.appointment_date, a.appointment_time
+      `,
+      [req.params.patientId, hospitalId]
     );
     return res.status(200).json(rows);
   } catch (err) {
@@ -114,16 +127,19 @@ exports.getAppointmentsByPatient = async (req, res) => {
 
 exports.addAppointment = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const { patient_id, doctor_id, appointment_date, appointment_time, notes } =
       req.body;
+
     const [result] = await db.query(
       `
-      insert into appointments
-      (patient_id,doctor_id,appointment_date,appointment_time,notes)
-      values(?,?,?,?,?);      
+      INSERT INTO appointments
+      (patient_id, doctor_id, appointment_date, appointment_time, notes, hospital_id)
+      VALUES (?, ?, ?, ?, ?, ?)
       `,
-      [patient_id, doctor_id, appointment_date, appointment_time, notes],
+      [patient_id, doctor_id, appointment_date, appointment_time, notes, hospitalId]
     );
+
     return res.status(201).json({
       message: "Appointment booked successfully",
       appointmentId: result.insertId,
@@ -137,6 +153,7 @@ exports.addAppointment = async (req, res) => {
 
 exports.updateAppointment = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const {
       patient_id,
       doctor_id,
@@ -145,32 +162,37 @@ exports.updateAppointment = async (req, res) => {
       status,
       notes,
     } = req.body;
+
     const [result] = await db.query(
       `
-      update appointments
-      set 
-      patient_id=?,
-      doctor_id=?,
-      appointment_date=?,
-      appointment_time=?,
-      status=?,
-      notes=?
-      where id=?
-      `,[
+      UPDATE appointments
+      SET 
+        patient_id = ?,
+        doctor_id = ?,
+        appointment_date = ?,
+        appointment_time = ?,
+        status = ?,
+        notes = ?
+      WHERE id = ? AND hospital_id = ?
+      `,
+      [
         patient_id,
         doctor_id,
         appointment_date,
         appointment_time,
         status,
         notes,
-        req.params.id
-      ],
+        req.params.id,
+        hospitalId,
+      ]
     );
+
     if (result.affectedRows === 0) {
       return res.status(404).json({
         message: "Appointment not found",
       });
     }
+
     return res.status(200).json({
       message: "Appointment updated successfully",
     });
@@ -181,22 +203,26 @@ exports.updateAppointment = async (req, res) => {
   }
 };
 
-exports.deleteAppointment=async (req,res)=>{
-  try{
-    const [result]=await db.query(`
-      delete from appointments where id=?
-      `,[req.params.id])
-    if(result.affectedRows===0){
+exports.deleteAppointment = async (req, res) => {
+  try {
+    const hospitalId = req.user?.hospital_id || 1;
+    const [result] = await db.query(
+      "DELETE FROM appointments WHERE id = ? AND hospital_id = ?",
+      [req.params.id, hospitalId]
+    );
+
+    if (result.affectedRows === 0) {
       return res.status(404).json({
-        message:"Appointment not found"
-      })
+        message: "Appointment not found",
+      });
     }
+
     return res.status(200).json({
-      message:"Appointment deleted successfully"
-    })
-  }catch(err){
+      message: "Appointment deleted successfully",
+    });
+  } catch (err) {
     return res.status(500).json({
-      message:err.message
-    })
+      message: err.message,
+    });
   }
-}
+};

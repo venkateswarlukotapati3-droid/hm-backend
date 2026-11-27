@@ -2,28 +2,36 @@ const db = require("../config/db");
 
 exports.getDashboard = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
+
     const [doctorRows] = await db.query(
-      "SELECT COUNT(*) AS totalDoctors FROM doctors"
+      "SELECT COUNT(*) AS totalDoctors FROM doctors WHERE hospital_id = ?",
+      [hospitalId]
     );
 
     const [patientRows] = await db.query(
-      "SELECT COUNT(*) AS totalPatients FROM patients"
+      "SELECT COUNT(*) AS totalPatients FROM patients WHERE hospital_id = ?",
+      [hospitalId]
     );
 
     const [appointmentRows] = await db.query(
-      "SELECT COUNT(*) AS totalAppointments FROM appointments"
+      "SELECT COUNT(*) AS totalAppointments FROM appointments WHERE hospital_id = ?",
+      [hospitalId]
     );
 
     const [completedRows] = await db.query(
-      "SELECT COUNT(*) AS completedAppointments FROM appointments WHERE status='Completed'"
+      "SELECT COUNT(*) AS completedAppointments FROM appointments WHERE status='Completed' AND hospital_id = ?",
+      [hospitalId]
     );
 
     const [pendingRows] = await db.query(
-      "SELECT COUNT(*) AS pendingAppointments FROM appointments WHERE status='Pending'"
+      "SELECT COUNT(*) AS pendingAppointments FROM appointments WHERE status='Pending' AND hospital_id = ?",
+      [hospitalId]
     );
 
     const [revenueRows] = await db.query(
-      "SELECT IFNULL(SUM(total_amount),0) AS totalRevenue FROM bills WHERE payment_status='Paid'"
+      "SELECT IFNULL(SUM(total_amount),0) AS totalRevenue FROM bills WHERE payment_status='Paid' AND hospital_id = ?",
+      [hospitalId]
     );
 
     res.status(200).json({
@@ -44,11 +52,12 @@ exports.getDashboard = async (req, res) => {
 // Doctor Dashboard
 exports.getDoctorDashboard = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const doctorId = req.params.doctorId;
 
     const [doctor] = await db.query(
-      "SELECT name,specialization FROM doctors WHERE id=?",
-      [doctorId]
+      "SELECT name, specialization FROM doctors WHERE id = ? AND hospital_id = ?",
+      [doctorId, hospitalId]
     );
 
     if (doctor.length === 0) {
@@ -60,22 +69,22 @@ exports.getDoctorDashboard = async (req, res) => {
     const [today] = await db.query(
       `SELECT COUNT(*) AS todayAppointments
        FROM appointments
-       WHERE doctor_id=? AND appointment_date=CURDATE()`,
-      [doctorId]
+       WHERE doctor_id = ? AND hospital_id = ? AND appointment_date = CURDATE()`,
+      [doctorId, hospitalId]
     );
 
     const [completed] = await db.query(
       `SELECT COUNT(*) AS completedAppointments
        FROM appointments
-       WHERE doctor_id=? AND status='Completed'`,
-      [doctorId]
+       WHERE doctor_id = ? AND hospital_id = ? AND status='Completed'`,
+      [doctorId, hospitalId]
     );
 
     const [pending] = await db.query(
       `SELECT COUNT(*) AS pendingAppointments
        FROM appointments
-       WHERE doctor_id=? AND status='Pending'`,
-      [doctorId]
+       WHERE doctor_id = ? AND hospital_id = ? AND status='Pending'`,
+      [doctorId, hospitalId]
     );
 
     res.status(200).json({
@@ -93,10 +102,12 @@ exports.getDoctorDashboard = async (req, res) => {
 
 exports.getRevenue = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [rows] = await db.query(
       `SELECT IFNULL(SUM(total_amount),0) AS totalRevenue
        FROM bills
-       WHERE payment_status='Paid'`
+       WHERE payment_status='Paid' AND hospital_id = ?`,
+      [hospitalId]
     );
 
     res.status(200).json(rows[0]);
@@ -109,10 +120,13 @@ exports.getRevenue = async (req, res) => {
 
 exports.getAppointmentStatus = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [rows] = await db.query(
-      `SELECT status,COUNT(*) AS total
+      `SELECT status, COUNT(*) AS total
        FROM appointments
-       GROUP BY status`
+       WHERE hospital_id = ?
+       GROUP BY status`,
+      [hospitalId]
     );
 
     res.status(200).json(rows);
@@ -125,21 +139,24 @@ exports.getAppointmentStatus = async (req, res) => {
 
 exports.getRecentAppointments = async (req, res) => {
   try {
+    const hospitalId = req.user?.hospital_id || 1;
     const [rows] = await db.query(
       `
       SELECT
-      a.id,
-      p.name AS patient_name,
-      d.name AS doctor_name,
-      a.appointment_date,
-      a.appointment_time,
-      a.status
+        a.id,
+        p.name AS patient_name,
+        d.name AS doctor_name,
+        a.appointment_date,
+        a.appointment_time,
+        a.status
       FROM appointments a
-      JOIN patients p ON a.patient_id=p.id
-      JOIN doctors d ON a.doctor_id=d.id
+      JOIN patients p ON a.patient_id = p.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.hospital_id = ?
       ORDER BY a.created_at DESC
       LIMIT 10
-      `
+      `,
+      [hospitalId]
     );
 
     res.status(200).json(rows);
